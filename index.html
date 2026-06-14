@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecture 9 — System Programming </title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Exo+2:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c18;
+  --blue:#6c63ff;--green:#22d3a5;--red:#f43f5e;
+  --yellow:#fde047;--purple:#a78bfa;--orange:#fb923c;
+  --card-bg:rgba(255,255,255,.045);
+  --card-border:rgba(255,255,255,.09);
+  --text:#e2e8f0;--muted:#94a3b8;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'Cairo',sans-serif;position:relative}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-track{background:rgba(0,0,0,.3)}
+::-webkit-scrollbar-thumb{background:var(--blue);border-radius:3px}
+
+#stars-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+
+/* ── Screens ── */
+.screen{
+  position:fixed;inset:0;z-index:10;
+  display:flex;flex-direction:column;
+  overflow-y:auto;padding:20px;
+  transition:opacity .42s cubic-bezier(.4,0,.2,1),transform .42s cubic-bezier(.4,0,.2,1);
+}
+.screen.hidden{opacity:0;pointer-events:none;transform:translateX(55px)}
+
+/* ══════════ SCREEN 1 – HOME ══════════ */
+#screen-home{align-items:center;justify-content:center;gap:22px}
+
+.home-logo{
+  width:88px;height:88px;border-radius:18px;
+  background:linear-gradient(135deg,var(--blue),var(--purple));
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Exo 2',sans-serif;font-size:28px;font-weight:900;color:#fff;
+  animation:sway 3.2s ease-in-out infinite;
+  box-shadow:0 0 40px rgba(108,99,255,.55);
+}
+@keyframes sway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+
+.home-title{text-align:center}
+.home-title .subject{font-family:'Exo 2',sans-serif;font-size:12px;font-weight:700;color:var(--yellow);letter-spacing:4px;text-transform:uppercase}
+.home-title .lec{font-family:'Exo 2',sans-serif;font-size:36px;font-weight:900;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.home-title .prof{font-size:13px;color:var(--muted);margin-top:3px}
+
+.home-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;width:100%;max-width:680px}
+@media(max-width:580px){.home-cards{grid-template-columns:1fr}}
+.home-card{
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:16px;padding:22px 14px;text-align:center;cursor:pointer;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+}
+.home-card:hover{transform:translateY(-5px);border-color:var(--blue);box-shadow:0 8px 28px rgba(108,99,255,.25)}
+.home-card .ci{font-size:30px;margin-bottom:7px}
+.home-card .ct{font-weight:700;font-size:14px;color:#fff;margin-bottom:3px}
+.home-card .cs{font-size:11px;color:var(--muted)}
+
+.home-footer{font-size:12px;color:var(--muted);text-align:center}
+.home-footer span{color:var(--blue);font-weight:700}
+
+/* ── back / generic btns ── */
+.back-btn{
+  display:inline-flex;align-items:center;gap:7px;
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:10px;padding:8px 15px;cursor:pointer;
+  font-family:'Cairo',sans-serif;font-size:13px;color:var(--muted);
+  transition:all .25s;flex-shrink:0;
+}
+.back-btn:hover{border-color:var(--blue);color:var(--blue)}
+
+/* ══════════ SCREEN 2 – MAP ══════════ */
+#screen-map{gap:18px}
+.map-header{display:flex;align-items:center;gap:13px;flex-shrink:0}
+.map-header h2{font-size:21px;font-weight:700;color:#fff;flex:1}
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:13px}
+.topic-card{
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:14px;padding:20px;cursor:pointer;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+  opacity:0;transform:translateY(18px);
+}
+.topic-card.vis{opacity:1;transform:translateY(0)}
+.topic-card:hover{transform:translateY(-4px)}
+.topic-card .ti{font-size:26px;margin-bottom:9px}
+.topic-card .tn{font-size:14px;font-weight:700;margin-bottom:5px}
+.topic-card .tq{font-size:12px;color:var(--muted)}
+.topic-card .tq b{color:#fff}
+
+/* ══════════ SCREEN 3 – QUICK SUMMARY (ملخص سريع) ══════════ */
+#screen-summary{gap:18px}
+.sum-header{display:flex;align-items:center;gap:13px;flex-shrink:0}
+.sum-header h2{font-size:21px;font-weight:700;color:#fff;flex:1}
+.sum-body{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:20px}
+.sum-topic-block{
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:14px;overflow:hidden;
+}
+.sum-topic-hd{
+  padding:14px 18px;display:flex;align-items:center;gap:10px;cursor:pointer;
+  transition:background .2s;
+}
+.sum-topic-hd:hover{background:rgba(255,255,255,.04)}
+.sum-topic-hd .sthi{font-size:22px}
+.sum-topic-hd .sthn{font-size:14px;font-weight:700;flex:1}
+.sum-topic-hd .stha{font-size:18px;transition:transform .3s;color:var(--muted)}
+.sum-topic-hd.open .stha{transform:rotate(90deg)}
+.sum-topic-body{max-height:0;overflow:hidden;transition:max-height .4s cubic-bezier(.4,0,.2,1)}
+.sum-topic-body.open{max-height:2000px}
+.sum-kp{border-top:1px solid var(--card-border);padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.sum-kp-item{display:flex;gap:10px;align-items:flex-start}
+.sum-kp-icon{font-size:16px;flex-shrink:0;margin-top:1px}
+.sum-kp-text{font-size:13px;line-height:1.7}
+.sum-kp-label{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px}
+.sum-basmoga{
+  margin:0 18px 14px;
+  background:rgba(253,224,71,.07);border:1px solid rgba(253,224,71,.3);
+  border-radius:10px;padding:12px 14px;
+}
+.sum-basmoga .sbh{font-size:12px;font-weight:700;color:var(--yellow);margin-bottom:8px;display:flex;align-items:center;gap:5px}
+.sum-basmoga ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.sum-basmoga ul li{font-size:12px;line-height:1.65;padding-right:16px;position:relative}
+.sum-basmoga ul li::before{content:'👆';position:absolute;right:0;font-size:10px}
+
+/* ══════════ SCREEN 4 – STUDY ══════════ */
+#screen-study{gap:16px}
+.study-hdr{
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:14px;padding:16px 18px;flex-shrink:0;
+}
+.study-hdr-top{display:flex;align-items:center;gap:11px}
+.study-hdr-icon{font-size:26px}
+.study-hdr-name{font-size:17px;font-weight:700}
+.study-hdr-count{font-size:12px;color:var(--muted);margin-top:2px}
+
+.study-scroll{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-bottom:20px}
+
+.kp-section-title{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px}
+.kp-card{
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:12px;padding:15px 17px;
+  opacity:0;transform:translateX(36px);
+  transition:all .38s cubic-bezier(.4,0,.2,1);
+}
+.kp-card.vis{opacity:1;transform:translateX(0)}
+.kp-label{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:7px;text-transform:uppercase;letter-spacing:1px}
+.kp-text{font-size:13.5px;line-height:1.8}
+
+/* highlights */
+.hl{padding:1px 5px;border-radius:4px;font-weight:700}
+.hl.y{background:rgba(253,224,71,.15);color:var(--yellow)}
+.hl.g{background:rgba(34,211,165,.15);color:var(--green)}
+.hl.r{background:rgba(244,63,94,.15);color:var(--red)}
+.hl.b{background:rgba(108,99,255,.15);color:var(--blue)}
+.hl.p{background:rgba(167,139,250,.15);color:var(--purple)}
+.hl.o{background:rgba(251,146,60,.15);color:var(--orange)}
+
+/* comparison table */
+.cmp-wrap{overflow-x:auto;margin-top:4px}
+.cmp-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.cmp-table th{padding:9px 13px;text-align:right;font-weight:700;font-size:11px;letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--card-border)}
+.cmp-table td{padding:9px 13px;border-bottom:1px solid rgba(255,255,255,.04);line-height:1.6;font-family:'Exo 2',sans-serif;font-size:12px;direction:ltr;text-align:left}
+.cmp-table tr:last-child td{border-bottom:none}
+
+/* basmoga box */
+.basmoga{
+  background:rgba(253,224,71,.07);border:1px solid rgba(253,224,71,.3);
+  border-radius:12px;padding:15px 17px;
+  opacity:0;transform:translateY(16px);
+  transition:all .38s;
+}
+.basmoga.vis{opacity:1;transform:translateY(0)}
+.basmoga .bh{font-size:12px;font-weight:700;color:var(--yellow);margin-bottom:9px;display:flex;align-items:center;gap:5px}
+.basmoga ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+.basmoga ul li{font-size:13px;line-height:1.7;padding-right:18px;position:relative}
+.basmoga ul li::before{content:'👆';position:absolute;right:0;font-size:11px}
+
+.study-btns{display:flex;gap:11px;flex-shrink:0;padding-bottom:4px}
+.btn-primary{
+  flex:1;background:linear-gradient(135deg,var(--blue),var(--purple));
+  border:none;border-radius:12px;padding:13px 18px;color:#fff;
+  font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;cursor:pointer;
+  transition:all .3s;display:flex;align-items:center;justify-content:center;gap:7px;
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(108,99,255,.4)}
+.btn-secondary{
+  flex:1;background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:12px;padding:13px 18px;color:var(--muted);
+  font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;cursor:pointer;
+  transition:all .3s;
+}
+.btn-secondary:hover{border-color:var(--blue);color:var(--blue)}
+
+/* ══════════ SCREEN 5 – QUIZ ══════════ */
+#screen-quiz{gap:0;padding:0}
+.quiz-top{
+  background:rgba(8,12,24,.92);backdrop-filter:blur(10px);
+  padding:13px 18px;display:flex;align-items:center;gap:11px;
+  flex-shrink:0;border-bottom:1px solid var(--card-border);
+  position:sticky;top:0;z-index:20;
+}
+.quiz-exit-btn{
+  background:none;border:1px solid var(--card-border);
+  border-radius:8px;padding:6px 11px;color:var(--muted);
+  font-family:'Cairo',sans-serif;font-size:12px;cursor:pointer;
+  transition:all .22s;flex-shrink:0;
+}
+.quiz-exit-btn:hover{border-color:var(--red);color:var(--red)}
+.quiz-prog-wrap{flex:1;background:rgba(255,255,255,.06);border-radius:99px;height:7px;overflow:hidden}
+.quiz-prog-bar{height:100%;background:linear-gradient(90deg,var(--blue),var(--purple));border-radius:99px;transition:width .38s cubic-bezier(.4,0,.2,1)}
+.quiz-badge{background:var(--card-bg);border:1px solid var(--card-border);border-radius:20px;padding:3px 11px;font-size:11px;font-weight:700;color:var(--text);white-space:nowrap;flex-shrink:0}
+.quiz-score{background:rgba(34,211,165,.1);border:1px solid rgba(34,211,165,.3);border-radius:20px;padding:3px 11px;font-size:11px;font-weight:700;color:var(--green);flex-shrink:0}
+
+.quiz-body{padding:18px;flex:1;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+
+.q-card{
+  background:var(--card-bg);border:1px solid var(--card-border);
+  border-radius:16px;padding:20px;
+  opacity:0;transform:translateX(36px);
+  transition:all .38s cubic-bezier(.4,0,.2,1);
+}
+.q-card.vis{opacity:1;transform:translateX(0)}
+.q-card.shake{animation:shake .38s cubic-bezier(.4,0,.2,1)}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+
+.q-type-pill{
+  display:inline-flex;align-items:center;gap:4px;
+  background:rgba(108,99,255,.12);border:1px solid rgba(108,99,255,.25);
+  border-radius:20px;padding:3px 10px;font-size:10px;font-weight:700;color:var(--blue);
+  margin-bottom:11px;font-family:'Exo 2',sans-serif;
+}
+.q-text{font-size:15px;font-weight:600;line-height:1.65;color:#fff;margin-bottom:16px;font-family:'Exo 2',sans-serif;direction:ltr;text-align:left}
+.q-opts{display:flex;flex-direction:column;gap:9px}
+.q-opt{
+  display:flex;align-items:flex-start;gap:11px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
+  border-radius:11px;padding:11px 14px;cursor:pointer;
+  transition:all .22s;font-family:'Exo 2',sans-serif;
+  direction:ltr;text-align:left;
+}
+.q-opt:hover:not(.dis){border-color:var(--blue);background:rgba(108,99,255,.08)}
+.q-opt.correct{border-color:var(--green)!important;background:rgba(34,211,165,.1)!important}
+.q-opt.wrong{border-color:var(--red)!important;background:rgba(244,63,94,.1)!important}
+.q-opt.dis{cursor:default;pointer-events:none}
+.q-opt .ol{
+  width:26px;height:26px;border-radius:7px;background:rgba(255,255,255,.07);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Exo 2',sans-serif;font-size:11px;font-weight:700;color:var(--muted);
+  flex-shrink:0;margin-top:1px;
+}
+.q-opt.correct .ol{background:rgba(34,211,165,.2);color:var(--green)}
+.q-opt.wrong .ol{background:rgba(244,63,94,.2);color:var(--red)}
+.q-opt .ot{font-size:13px;font-weight:500;line-height:1.55;direction:ltr;text-align:left}
+.q-opt.multiline{align-items:flex-start}
+.q-opt.multiline .ol{margin-top:2px}
+.q-opt .ot .grammar-line{display:block;line-height:2}
+
+.q-hint{
+  background:rgba(253,224,71,.07);border:1px solid rgba(253,224,71,.3);
+  border-radius:12px;padding:13px 15px;display:none;
+}
+.q-hint.show{display:block;animation:fadeUp .3s ease}
+.q-hint .qht{font-size:11px;font-weight:700;color:var(--yellow);margin-bottom:5px;display:flex;align-items:center;gap:4px}
+.q-hint .qhc{font-size:12.5px;line-height:1.7}
+
+.q-next{
+  background:linear-gradient(135deg,var(--blue),var(--purple));
+  border:none;border-radius:11px;padding:12px 20px;color:#fff;
+  font-family:'Cairo',sans-serif;font-size:13px;font-weight:700;cursor:pointer;
+  display:none;align-self:flex-end;transition:all .28s;
+}
+.q-next.show{display:block;animation:fadeUp .3s ease}
+.q-next:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(108,99,255,.4)}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Flash popup */
+.flash{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);
+  z-index:999;background:rgba(8,12,24,.96);border-radius:16px;
+  padding:18px 30px;font-family:'Cairo',sans-serif;font-size:18px;font-weight:700;
+  text-align:center;animation:flashAnim .85s cubic-bezier(.4,0,.2,1) forwards;
+}
+.flash.c{border:2px solid var(--green);color:var(--green)}
+.flash.w{border:2px solid var(--red);color:var(--red)}
+@keyframes flashAnim{
+  0%{transform:translate(-50%,-50%) scale(0);opacity:0}
+  28%{transform:translate(-50%,-50%) scale(1.06);opacity:1}
+  65%{transform:translate(-50%,-50%) scale(1);opacity:1}
+  100%{transform:translate(-50%,-50%) scale(.88);opacity:0}
+}
+
+/* Section transition */
+.sec-trans{
+  position:fixed;inset:0;z-index:100;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  background:var(--bg);opacity:0;pointer-events:none;transition:opacity .28s;
+}
+.sec-trans.show{opacity:1;pointer-events:all}
+.sec-trans .sti{font-size:54px;animation:bounceIn .6s ease}
+.sec-trans .stn{font-size:19px;font-weight:700;color:#fff}
+@keyframes bounceIn{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+
+/* ══════════ SCREEN 6 – RESULTS ══════════ */
+#screen-results{align-items:center;justify-content:center;gap:18px;text-align:center}
+.res-emoji{font-size:70px;animation:bInf 1.6s ease-in-out infinite}
+@keyframes bInf{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.res-score{font-family:'Exo 2',sans-serif;font-size:68px;font-weight:900;color:var(--green);line-height:1}
+.res-pct{font-size:17px;color:var(--muted);margin-top:3px}
+.res-msg{font-size:19px;font-weight:700;color:#fff}
+.res-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;width:100%;max-width:360px}
+.res-stat{background:var(--card-bg);border:1px solid var(--card-border);border-radius:12px;padding:14px 10px}
+.res-stat .rv{font-family:'Exo 2',sans-serif;font-size:26px;font-weight:900}
+.res-stat .rl{font-size:11px;color:var(--muted);margin-top:2px}
+.res-btns{display:flex;gap:11px}
+
+/* Confetti */
+.cp{position:fixed;z-index:200;animation:cfFall linear forwards}
+@keyframes cfFall{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+</style>
+</head>
+<body>
+
+<canvas id="stars-canvas"></canvas>
+
+<!-- ══ SCREEN 1: HOME ══ -->
+<div id="screen-home" class="screen">
+  <div class="home-logo">SP</div>
+  <div class="home-title">
+    <div class="subject">System Programming</div>
+    <div class="lec">Lecture 9</div>
+    <div class="prof">Lecture 9 – البصموجة</div>
+  </div>
+  <div class="home-cards">
+    <div class="home-card" onclick="goTo('map')">
+      <div class="ci">🗺️</div>
+      <div class="ct">خريطة المواضيع</div>
+      <div class="cs">اتعلم موضوع موضوع</div>
+    </div>
+    <div class="home-card" onclick="startFullQuiz()">
+      <div class="ci">🎯</div>
+      <div class="ct">الكويز الكامل</div>
+      <div class="cs">كل الأسئلة دفعة واحدة</div>
+    </div>
+    <div class="home-card" onclick="goTo('summary')">
+      <div class="ci">⚡</div>
+      <div class="ct">ملخص سريع</div>
+      <div class="cs">كل النقاط مرة واحدة</div>
+    </div>
+  </div>
+  <div class="home-footer">
+    <span id="total-q">11</span> سؤال &nbsp;•&nbsp; <span id="total-t">2</span> موضوع
+  </div>
+</div>
+
+<!-- ══ SCREEN 2: MAP ══ -->
+<div id="screen-map" class="screen hidden">
+  <div class="map-header">
+    <button class="back-btn" onclick="goTo('home')">← الرئيسية</button>
+    <h2>🗺️ خريطة المواضيع</h2>
+  </div>
+  <div class="map-grid" id="map-grid"></div>
+</div>
+
+<!-- ══ SCREEN 3: QUICK SUMMARY ══ -->
+<div id="screen-summary" class="screen hidden">
+  <div class="sum-header">
+    <button class="back-btn" onclick="goTo('home')">← الرئيسية</button>
+    <h2>⚡ الملخص السريع</h2>
+  </div>
+  <div class="sum-body" id="sum-body"></div>
+</div>
+
+<!-- ══ SCREEN 4: STUDY ══ -->
+<div id="screen-study" class="screen hidden">
+  <div class="study-hdr" id="study-hdr"></div>
+  <div class="study-scroll" id="study-scroll"></div>
+  <div class="study-btns">
+    <button class="btn-primary" onclick="startTopicQuiz()">جرب أسئلة الموضوع ده 🎯</button>
+    <button class="btn-secondary" onclick="goTo('map')">رجوع للخريطة</button>
+  </div>
+</div>
+
+<!-- ══ SCREEN 5: QUIZ ══ -->
+<div id="screen-quiz" class="screen hidden">
+  <div class="quiz-top">
+    <button class="quiz-exit-btn" onclick="exitQuiz()">✕ خروج</button>
+    <div class="quiz-prog-wrap"><div class="quiz-prog-bar" id="quiz-prog-bar"></div></div>
+    <div class="quiz-badge" id="quiz-badge">—</div>
+    <div class="quiz-score" id="quiz-score">0 ✓</div>
+  </div>
+  <div class="quiz-body" id="quiz-body"></div>
+</div>
+
+<!-- ══ SCREEN 6: RESULTS ══ -->
+<div id="screen-results" class="screen hidden">
+  <div class="res-emoji" id="res-emoji">🏆</div>
+  <div class="res-score" id="res-score">0</div>
+  <div class="res-pct"  id="res-pct">0%</div>
+  <div class="res-msg"  id="res-msg"></div>
+  <div class="res-grid">
+    <div class="res-stat"><div class="rv" style="color:var(--green)" id="r-c">0</div><div class="rl">✅ صح</div></div>
+    <div class="res-stat"><div class="rv" style="color:var(--red)"   id="r-w">0</div><div class="rl">❌ غلط</div></div>
+    <div class="res-stat"><div class="rv" style="color:var(--blue)"  id="r-p">0%</div><div class="rl">📊 النسبة</div></div>
+  </div>
+  <div class="res-btns">
+    <button class="btn-primary"   onclick="retryQuiz()">تاني من الأول 🔄</button>
+    <button class="btn-secondary" onclick="goTo('home')">الرئيسية 🏠</button>
+  </div>
+</div>
+
+<!-- Section Transition -->
+<div class="sec-trans" id="sec-trans">
+  <div class="sti" id="st-icon">📚</div>
+  <div class="stn" id="st-name">—</div>
+</div>
+
+<script>
+/* ══════════════════════════════════════
+   STARS
+══════════════════════════════════════ */
+(function(){
+  const c=document.getElementById('stars-canvas');
+  const ctx=c.getContext('2d');
+  let S=[];
+  function init(){
+    c.width=innerWidth;c.height=innerHeight;S=[];
+    for(let i=0;i<170;i++)S.push({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.4+.3,a:Math.random(),da:Math.random()*.013-.0065});
+  }
+  function draw(){
+    ctx.clearRect(0,0,c.width,c.height);
+    S.forEach(s=>{s.a+=s.da;if(s.a<=0||s.a>=1)s.da*=-1;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(180,190,255,${s.a})`;ctx.fill()});
+  }
+  window.addEventListener('resize',init);init();setInterval(draw,48);
+})();
+
+/* ══════════════════════════════════════
+   DATA
+══════════════════════════════════════ */
+const TOPICS=[
+  {
+    name:'LL(1) Parsing Stack Trace',icon:'📊',color:'#6c63ff',qCount:0,
+    keyPoints:[
+      {icon:'📋',label:'شكل الجدول',
+       text:'الجدول فيه <span class="hl b">3 أعمدة</span>: <span class="hl y">Parsing Stack</span> | <span class="hl g">Input</span> | <span class="hl r">Action</span>. الرمز <span class="hl p">$</span> دايمًا بيحدد نهاية الـ Stack والـ Input.'},
+      {icon:'🔑',label:'الخوارزمية — Non-terminal',
+       text:'لو أعلى الـ Stack فيه <span class="hl r">Non-terminal</span> → استبدله بالقاعدة المناسبة (بناءً على <span class="hl y">أول رمز في الـ Input</span>) → اكتب <span class="hl b">رقم القاعدة</span> في خانة Action.'},
+      {icon:'🔑',label:'الخوارزمية — Terminal',
+       text:'لو أعلى الـ Stack فيه <span class="hl g">Terminal</span> ومتطابق مع أول رمز في الـ Input → شيلهم الاتنين واكتب <span class="hl g">"match"</span>. لو مش متطابقين → <span class="hl r">Reject (error)</span>.'},
+      {icon:'✅',label:'شرط الـ Accept',
+       text:'كرر الخطوات لحد ما الـ Stack والـ Input الاتنين يكونوا <span class="hl p">بس $</span> → اكتب <span class="hl g">Accept</span>.'},
+      {icon:'🎯',label:'مثال 1 — float x, y;',
+       text:'Grammar: <span class="hl b">dec→type var-list ;</span> | type→int(2)/float(3) | var-list→var-list,id(4)/id(5). ابدأ بـ <span class="hl y">dec$</span> على الـ Stack. لما var-list يبقى فوق وفي الـ Input فيه فاصلة → استخدم القاعدة <span class="hl r">(4)</span> مش (5).'},
+      {icon:'🎯',label:'مثال 2 — 3-(4+5*6)',
+       text:'الـ Grammar فيها <span class="hl b">3 طبقات</span>: exp (لـ +-) → term (لـ *) → factor (أرقام وأقواس). الـ Parser بيبدأ <span class="hl y">بتشاؤم</span> يعني بيافترض في عمليات أكتر، وبيرجع للـ Base Case لما الـ Input يخلص.'},
+      {icon:'🎯',label:'مثال 3 — (a 3 (x y))',
+       text:'<span class="hl p">lexp-seq</span> هي سلسلة من العناصر. عدد مرات استخدام القاعدة (6) = <span class="hl r">عدد العناصر − 1</span>. (x y) فيها عنصرين → القاعدة (6) مرة واحدة. (a 3 (x y)) فيها 3 → القاعدة (6) مرتين.'}
+    ],
+    basmoga:[
+      'لما var-list يبقى فوق والـ Input جاي بفاصلة → استخدم القاعدة (4) الأول مش (5)',
+      'دايمًا ابدأ بالـ Start Symbol فوق $ في الـ Stack والـ String الكامل + $ في الـ Input',
+      'كل ما تشوف Non-terminal، جرب القاعدة التكرارية الأول — الـ Parser بيفكر بتشاؤم',
+      'قاعدة عامة للتكرار: عدد مرات استخدام A→Aα = عدد العناصر − 1',
+      'لما تعمل "match" لـ "(" → كمّل بنفس الخوارزمية وفي ")" بستنى في الآخر'
+    ],
+    extra:{
+      type:'table',caption:'ملخص الخوارزمية',
+      headers:['الحالة','الإجراء'],
+      rows:[
+        ['أعلى الـ Stack = Non-terminal','استبدله بالقاعدة المناسبة (اكتب رقم القاعدة)'],
+        ['أعلى الـ Stack = Terminal متطابق مع الـ Input','اكتب "match" — شيل الاتنين'],
+        ['Stack = $ والـ Input = $','اكتب "Accept" ✅']
+      ]
+    }
+  },
+  {
+    name:'Left Factoring',icon:'✂️',color:'#22d3a5',qCount:4,
+    keyPoints:[
+      {icon:'📖',label:'الفكرة الأساسية',
+       text:'لو عندك: <span class="hl b">A → α β1 | α β2</span> (Prefix مشترك) → لازم تعمل Left Factoring عشان الـ <span class="hl y">LL(1) Parser</span> يشتغل صح.'},
+      {icon:'🔑',label:'الخوارزمية — 4 خطوات',
+       text:'1️⃣ لاقي الـ <span class="hl y">Shared Prefix α</span> | 2️⃣ لاقي <span class="hl g">β1 و β2</span> (اللي باقي في كل بديل) | 3️⃣ اكتب <span class="hl b">A → α A\'</span> | 4️⃣ اكتب <span class="hl p">A\' → β1 | β2</span>'},
+      {icon:'⚠️',label:'تنبيه مهم — ε',
+       text:'لو <span class="hl r">β فاضي</span> (مفيش حاجة بعد α في أحد البدائل) → اكتب <span class="hl y">ε</span> في A\'، ومتمسحهاش أبدًا.'},
+      {icon:'🎯',label:'مثال 1 — M → N*M | N',
+       text:'α=<span class="hl b">N</span>, β1=<span class="hl g">*M</span>, β2=<span class="hl y">ε</span> → النتيجة: <span class="hl p">M → N M\'</span> و <span class="hl p">M\' → *M | ε</span>'},
+      {icon:'🎯',label:'مثال 2 — stmt-seq',
+       text:'α=<span class="hl b">stmt</span>, β1=<span class="hl g">;stmt-seq</span>, β2=<span class="hl y">ε</span> → النتيجة: <span class="hl p">stmt-seq → stmt stmt-seq\'</span> و <span class="hl p">stmt-seq\' → ;stmt-seq | ε</span>'},
+      {icon:'🎯',label:'مثال 3 — if-stmt (فخ!)',
+       text:'α = <span class="hl r">if(exp) stmt</span> (جملة كاملة مش كلمة واحدة بس!)، β1=<span class="hl y">ε</span>, β2=<span class="hl g">else stmt</span> → النتيجة: <span class="hl p">if-stmt → if(exp) stmt if-stmt\'</span> و <span class="hl p">if-stmt\' → ε | else stmt</span>'}
+    ],
+    basmoga:[
+      'الـ Shared α ممكن تكون جملة كاملة زي "if(exp) stmt" مش رمز واحد بس!',
+      'لو β فاضية → اكتب ε ومتمسحهاش — ده طبيعي تمامًا',
+      'الـ Production الجديدة دايمًا A\' (نفس الاسم + شرطة وفوقية)',
+      'الجزء المشترك (α) بيفضل ثابت في القاعدة الجديدة، بس A\' هي اللي بتتغير',
+      'لو 3 بدائل بيشاركوا نفس الـ Prefix → A\' → β1 | β2 | β3'
+    ],
+    extra:{
+      type:'table',caption:'مقارنة الأمثلة',
+      headers:['الـ Grammar الأصلي','α','β1','β2','النتيجة'],
+      rows:[
+        ['M → N*M | N','N','*M','ε','M→NM\' | M\'→*M|ε'],
+        ['stmt-seq → stmt;stmt-seq | stmt','stmt',';stmt-seq','ε','stmt-seq→stmt seq\' | seq\'→;stmt-seq|ε'],
+        ['if-stmt → if(exp)stmt | if(exp)stmt else stmt','if(exp)stmt','ε','else stmt','if-stmt→if(exp)stmt if-stmt\' | if-stmt\'→ε|else stmt'],
+        ['exp → term+exp | term','term','+exp','ε','exp→term exp\' | exp\'→+exp|ε']
+      ]
+    }
+  }
+];
+
+/* ── All Questions (English, from PDF) ── */
+const QS=[
+  /* ── Topic 1: Left Factoring ── */
+  {sec:1,type:'Choose the correct answer',
+   q:'Perform Left Factoring on: M → N * M | N. Which answer is correct?',
+   opts:['A. M → N\' | N\' → *M | ε','B. M → N\' M | N\' → N','C. M → N M\' | M\' → *M | ε','D. N → M M\' | M\' → *N | ε'],
+   ans:2,
+   hint:'α = N, β1 = *M, β2 = ε. القواعد الجديدة: M → N M\' و M\' → *M | ε. الجزء المشترك (N) بيفضل ثابت، بس M\' هي اللي بتتغير.'},
+
+  {sec:1,type:'Choose the correct answer',
+   q:'Perform Left Factoring on: stmt-seq → stmt ; stmt-seq | stmt. Which answer is correct?',
+   opts:['A. stmt-seq → stmt stmt-seq\' | stmt-seq\' → ;stmt-seq | ε','B. stmt-seq → stmt\' | stmt\' → ; stmt-seq','C. stmt → stmt-seq\' stmt | stmt-seq\' → ; | ε','D. stmt-seq → ; stmt-seq\' | stmt-seq\' → stmt'],
+   ans:0,
+   hint:'α = stmt, β1 = ;stmt-seq, β2 = ε. النتيجة: stmt-seq → stmt stmt-seq\' و stmt-seq\' → ;stmt-seq | ε.'},
+
+  {sec:1,type:'Choose the correct answer',
+   q:'What is the correct result of Left Factoring: if-stmt → if(exp) stmt | if(exp) stmt else stmt?',
+   opts:['A. if-stmt → if(exp) stmt\' | stmt\' → else stmt | ε','B. if-stmt → if(exp) stmt if-stmt\' | if-stmt\' → else stmt | ε','C. if-stmt → if stmt if-stmt\' | if-stmt\' → (exp) | else stmt','D. if-stmt → if-stmt\' | if-stmt\' → if(exp) stmt | if(exp) stmt else stmt'],
+   ans:1,
+   hint:'α = if(exp) stmt, β1 = ε, β2 = else stmt. النتيجة: if-stmt → if(exp) stmt if-stmt\' و if-stmt\' → else stmt | ε.'},
+
+  {sec:1,type:'Choose the correct answer',
+   q:'Perform Left Factoring on: exp → term + exp | term. Which answer is correct?',
+   opts:['A. exp → term\' exp | term\' → + exp | ε','B. exp\' → term\' exp | term\' → + exp\' | ε','C. exp → term exp\' | exp\' → + exp | ε','D. exp → term exp\' | exp\' → + exp\' | ε'],
+   ans:2,
+   hint:'α = term, β1 = + exp, β2 = ε. النتيجة: exp → term exp\' و exp\' → + exp | ε.'}
+];
+
+/* ══════════════════════════════════════
+   STATE
+══════════════════════════════════════ */
+let curScreen='home';
+let curTopic=0;
+let quizQ=[];
+let quizIdx=0;
+let score=0;
+let lastMode='full';
+let lastTopic=0;
+let answered=false;
+
+/* ══════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════ */
+function goTo(s){
+  document.getElementById('screen-'+curScreen).classList.add('hidden');
+  document.getElementById('screen-'+s).classList.remove('hidden');
+  curScreen=s;
+  if(s==='map') renderMap();
+  if(s==='summary') renderSummary();
+}
+
+/* ══════════════════════════════════════
+   MAP
+══════════════════════════════════════ */
+function renderMap(){
+  const g=document.getElementById('map-grid');
+  g.innerHTML='';
+  TOPICS.forEach((t,i)=>{
+    const d=document.createElement('div');
+    d.className='topic-card';
+    d.style.borderColor=t.color+'44';
+    d.innerHTML=`<div class="ti">${t.icon}</div><div class="tn" style="color:${t.color}">${t.name}</div><div class="tq"><b>${t.qCount}</b> سؤال</div>`;
+    d.onclick=()=>openStudy(i);
+    g.appendChild(d);
+    setTimeout(()=>d.classList.add('vis'),i*110);
+  });
+}
+
+/* ══════════════════════════════════════
+   QUICK SUMMARY
+══════════════════════════════════════ */
+function renderSummary(){
+  const b=document.getElementById('sum-body');
+  b.innerHTML='';
+  TOPICS.forEach((t,i)=>{
+    const block=document.createElement('div');
+    block.className='sum-topic-block';
+    const hd=document.createElement('div');
+    hd.className='sum-topic-hd';
+    hd.style.borderRight=`3px solid ${t.color}`;
+    hd.innerHTML=`<span class="sthi">${t.icon}</span><span class="sthn" style="color:${t.color}">${t.name}</span><span class="stha">›</span>`;
+    const body=document.createElement('div');
+    body.className='sum-topic-body';
+    // Key points
+    const kpDiv=document.createElement('div');
+    kpDiv.className='sum-kp';
+    t.keyPoints.forEach(kp=>{
+      const item=document.createElement('div');
+      item.className='sum-kp-item';
+      item.innerHTML=`<span class="sum-kp-icon">${kp.icon}</span><div><div class="sum-kp-label">${kp.label}</div><div class="sum-kp-text">${kp.text}</div></div>`;
+      kpDiv.appendChild(item);
+    });
+    body.appendChild(kpDiv);
+    // Basmoga
+    const bas=document.createElement('div');
+    bas.className='sum-basmoga';
+    bas.innerHTML=`<div class="sbh">👆 البصموجة</div><ul>${t.basmoga.map(h=>`<li>${h}</li>`).join('')}</ul>`;
+    body.appendChild(bas);
+    // Quiz button
+    const qb=document.createElement('div');
+    qb.style.cssText='padding:0 18px 14px';
+    qb.innerHTML=`<button class="btn-primary" style="width:100%" onclick="(function(){curTopic=${i};lastMode='topic';lastTopic=${i};quizQ=QS.reduce((a,q,idx)=>{if(q.sec===${i})a.push(idx);return a},[]);beginQuiz();})()">جرب أسئلة الموضوع ده 🎯</button>`;
+    body.appendChild(qb);
+
+    hd.onclick=()=>{
+      const isOpen=hd.classList.contains('open');
+      document.querySelectorAll('.sum-topic-hd').forEach(h=>h.classList.remove('open'));
+      document.querySelectorAll('.sum-topic-body').forEach(b=>b.classList.remove('open'));
+      if(!isOpen){hd.classList.add('open');body.classList.add('open');}
+    };
+    block.appendChild(hd);block.appendChild(body);
+    b.appendChild(block);
+    // Auto-open first
+    if(i===0){setTimeout(()=>{hd.classList.add('open');body.classList.add('open');},200);}
+  });
+}
+
+/* ══════════════════════════════════════
+   STUDY
+══════════════════════════════════════ */
+function openStudy(ti){
+  curTopic=ti;
+  const t=TOPICS[ti];
+  // Header
+  const hdr=document.getElementById('study-hdr');
+  hdr.style.borderColor=t.color+'44';
+  hdr.innerHTML=`<div class="study-hdr-top"><div class="study-hdr-icon">${t.icon}</div><div><div class="study-hdr-name" style="color:${t.color}">${t.name}</div><div class="study-hdr-count">${t.qCount} سؤال</div></div></div>`;
+  // Scroll body
+  const sc=document.getElementById('study-scroll');
+  sc.innerHTML='';sc.scrollTop=0;
+  // Key points
+  const kpWrap=document.createElement('div');
+  kpWrap.innerHTML='<div class="kp-section-title">📌 النقاط الأساسية</div>';
+  t.keyPoints.forEach((kp,i)=>{
+    const c=document.createElement('div');
+    c.className='kp-card';
+    c.innerHTML=`<div class="kp-label"><span>${kp.icon}</span>${kp.label}</div><div class="kp-text">${kp.text}</div>`;
+    kpWrap.appendChild(c);
+    setTimeout(()=>c.classList.add('vis'),i*95);
+  });
+  sc.appendChild(kpWrap);
+  // Table
+  if(t.extra&&t.extra.type==='table'){
+    const tw=document.createElement('div');
+    tw.style.cssText='opacity:0;transform:translateY(16px);transition:all .4s .5s';
+    tw.innerHTML=`<div style="font-size:11px;font-weight:700;color:var(--muted);margin:14px 0 7px;letter-spacing:1px">📊 ${t.extra.caption||''}</div><div class="cmp-wrap"><table class="cmp-table"><tr>${t.extra.headers.map(h=>`<th>${h}</th>`).join('')}</tr>${t.extra.rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+    sc.appendChild(tw);
+    setTimeout(()=>{tw.style.opacity=1;tw.style.transform='translateY(0)';},600);
+  }
+  // Basmoga
+  const bas=document.createElement('div');
+  bas.className='basmoga';
+  bas.style.cssText='margin:12px 0 6px';
+  bas.innerHTML=`<div class="bh">👆 البصموجة — هنتات الامتحان</div><ul>${t.basmoga.map(h=>`<li>${h}</li>`).join('')}</ul>`;
+  sc.appendChild(bas);
+  setTimeout(()=>bas.classList.add('vis'),750);
+  goTo('study');
+}
+
+/* ══════════════════════════════════════
+   QUIZ
+══════════════════════════════════════ */
+function startFullQuiz(){
+  lastMode='full';
+  quizQ=QS.map((_,i)=>i);
+  beginQuiz();
+}
+function startTopicQuiz(){
+  lastMode='topic';
+  lastTopic=curTopic;
+  quizQ=QS.reduce((a,q,i)=>{if(q.sec===curTopic)a.push(i);return a;},[]);
+  beginQuiz();
+}
+function beginQuiz(){
+  quizIdx=0;score=0;answered=false;
+  document.getElementById('quiz-score').textContent='0 ✓';
+  goTo('quiz');
+  renderQuestion();
+}
+function renderQuestion(){
+  const body=document.getElementById('quiz-body');
+  body.innerHTML='';
+  if(quizIdx>=quizQ.length){showResults();return;}
+  const qi=quizQ[quizIdx];
+  const q=QS[qi];
+  const t=TOPICS[q.sec];
+  // Progress
+  document.getElementById('quiz-prog-bar').style.width=((quizIdx/quizQ.length)*100)+'%';
+  document.getElementById('quiz-badge').textContent=`${t.icon} ${t.name}`;
+  answered=false;
+  // Card
+  const card=document.createElement('div');
+  card.className='q-card';card.id='q-card';
+  const letters=['A','B','C','D','E'];
+  card.innerHTML=`
+    <div class="q-type-pill">📝 ${q.type}</div>
+    <div class="q-text">${q.q}</div>
+    <div class="q-opts" id="q-opts">
+      ${q.opts.map((o,i)=>{
+        const rawText = o.replace(/^[A-E]\.\s*/,'');
+        // Split on " | " that is followed by a new production rule (contains "→")
+        const parts = rawText.split(/\s*\|\s*(?=[^\s|]+\s*→)/);
+        const isMulti = parts.length > 1;
+        const displayText = isMulti
+          ? parts.map(p=>`<span class="grammar-line">${p.trim()}</span>`).join('')
+          : rawText;
+        return `<div class="q-opt${isMulti?' multiline':''}" id="opt-${i}" onclick="pickOpt(${i})"><div class="ol">${letters[i]}</div><div class="ot">${displayText}</div></div>`;
+      }).join('')}
+    </div>`;
+  body.appendChild(card);
+  setTimeout(()=>card.classList.add('vis'),40);
+  // Hint
+  const hb=document.createElement('div');
+  hb.className='q-hint';hb.id='q-hint';
+  hb.innerHTML=`<div class="qht">👆 البصموجة</div><div class="qhc">${q.hint}</div>`;
+  body.appendChild(hb);
+  // Next
+  const nb=document.createElement('button');
+  nb.className='q-next';nb.id='q-next';
+  nb.textContent=quizIdx+1<quizQ.length?'التالي ←':'النتائج 🏁';
+  nb.onclick=nextQ;
+  body.appendChild(nb);
+}
+function pickOpt(chosen){
+  if(answered)return;
+  answered=true;
+  const qi=quizQ[quizIdx];
+  const correct=QS[qi].ans;
+  document.querySelectorAll('.q-opt').forEach(o=>o.classList.add('dis'));
+  document.getElementById('opt-'+correct).classList.add('correct');
+  if(chosen===correct){
+    score++;
+    document.getElementById('quiz-score').textContent=score+' ✓';
+    showFlash(true);
+  } else {
+    document.getElementById('opt-'+chosen).classList.add('wrong');
+    showFlash(false);
+    const c=document.getElementById('q-card');
+    c.classList.add('shake');setTimeout(()=>c.classList.remove('shake'),420);
+  }
+  document.getElementById('q-hint').classList.add('show');
+  document.getElementById('q-next').classList.add('show');
+}
+function showFlash(ok){
+  const p=document.createElement('div');
+  p.className='flash '+(ok?'c':'w');
+  p.textContent=ok?'✅ صح!':'❌ غلط!';
+  document.body.appendChild(p);
+  setTimeout(()=>p.remove(),900);
+}
+function nextQ(){
+  if(lastMode==='full'&&quizIdx+1<quizQ.length){
+    const curSec=QS[quizQ[quizIdx]].sec;
+    const nextSec=QS[quizQ[quizIdx+1]].sec;
+    if(curSec!==nextSec){
+      showSecTrans(nextSec,()=>{quizIdx++;renderQuestion();});
+      return;
+    }
+  }
+  quizIdx++;renderQuestion();
+}
+function showSecTrans(si,cb){
+  const t=TOPICS[si];
+  document.getElementById('st-icon').textContent=t.icon;
+  document.getElementById('st-name').textContent=t.name;
+  const d=document.getElementById('sec-trans');
+  d.classList.add('show');
+  setTimeout(()=>{d.classList.remove('show');setTimeout(cb,300);},1800);
+}
+function exitQuiz(){goTo('home');}
+
+/* ══════════════════════════════════════
+   RESULTS
+══════════════════════════════════════ */
+function showResults(){
+  const total=quizQ.length;
+  const pct=Math.round((score/total)*100);
+  let emoji,msg;
+  if(pct===100){emoji='🏆';msg='PERFECT! 🏆';}
+  else if(pct>=80){emoji='🥇';msg='ممتاز! 🥇';}
+  else if(pct>=60){emoji='👍';msg='كويس! 👍';}
+  else if(pct>=40){emoji='📚';msg='ذاكر تاني 📚';}
+  else{emoji='😅';msg='راجع المحاضرة 😅';}
+  document.getElementById('res-emoji').textContent=emoji;
+  document.getElementById('res-score').textContent=score+'/'+total;
+  document.getElementById('res-pct').textContent=pct+'%';
+  document.getElementById('res-msg').textContent=msg;
+  document.getElementById('r-c').textContent=score;
+  document.getElementById('r-w').textContent=total-score;
+  document.getElementById('r-p').textContent=pct+'%';
+  goTo('results');
+  if(pct>=60)confetti();
+}
+function retryQuiz(){
+  if(lastMode==='full')startFullQuiz();
+  else{curTopic=lastTopic;startTopicQuiz();}
+}
+function confetti(){
+  const cols=['#6c63ff','#22d3a5','#f43f5e','#fde047','#a78bfa','#fb923c'];
+  for(let i=0;i<80;i++){
+    const p=document.createElement('div');p.className='cp';
+    p.style.cssText=`left:${Math.random()*100}vw;background:${cols[~~(Math.random()*6)]};width:${Math.random()*8+3}px;height:${Math.random()*8+3}px;border-radius:${Math.random()>.5?'50%':'2px'};animation-duration:${Math.random()*2+1.5}s;animation-delay:${Math.random()*.8}s;`;
+    document.body.appendChild(p);setTimeout(()=>p.remove(),3200);
+  }
+}
+
+/* ══ Init ══ */
+document.getElementById('total-q').textContent=QS.length;
+document.getElementById('total-t').textContent=TOPICS.length;
+</script>
+</body>
+</html>
